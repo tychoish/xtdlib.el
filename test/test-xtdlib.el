@@ -513,19 +513,6 @@
 (ert-deftest xtdlib/pa-alias-works ()
   (should (= 99 (pa "x" :is 99))))
 
-(ert-deftest xtdlib/with-slow-op-timer-returns-body-value ()
-  (should (equal 42 (with-slow-op-timer "test" 42))))
-
-(ert-deftest xtdlib/with-slow-op-timer-executes-body ()
-  (let ((ran nil))
-    (with-slow-op-timer "test" (setq ran t))
-    (should ran)))
-
-(ert-deftest xtdlib/with-slow-op-timer-returns-last-form ()
-  (should (equal "last" (with-slow-op-timer "test"
-                          "first"
-                          "last"))))
-
 (ert-deftest xtdlib/with-logx-timer-is-available ()
   "Verify `with-logx-timer' evaluates BODY and returns its value."
   (should (= (with-logx-timer "math" (+ 2 3)) 5))
@@ -1278,17 +1265,21 @@ bound parameter values."
 ;;; add-lazy-init
 
 (ert-deftest xtdlib/add-lazy-init-uses-given-name-and-calls-operation ()
-  (let (scheduled captured-message called)
-    (cl-letf (((symbol-function 'run-with-idle-timer)
-               (lambda (_delay _repeat fn &rest _args) (setq scheduled fn)))
-              ((symbol-function 'message)
-               (lambda (fmt &rest args) (setq captured-message (apply #'format fmt args))))
-              (slow-op-reporting t)
-              (slow-op-threshold -1))
-      (add-lazy-init :name "explicit-name" :operation (lambda () (setq called t)) :delay 5)
-      (funcall scheduled))
+  (let ((scheduled nil)
+        (received nil)
+        (called nil))
+    (logx-register-subscriber 'xtdlib-lazy-init-sub (lambda (ev) (push ev received)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'run-with-idle-timer)
+                   (lambda (_delay _repeat fn &rest _args) (setq scheduled fn))))
+          (add-lazy-init :name "explicit-name" :operation (lambda () (setq called t)) :delay 5)
+          (funcall scheduled))
+      (logx-unregister-subscriber 'xtdlib-lazy-init-sub))
     (should called)
-    (should (string-match-p "explicit-name" captured-message))))
+    (should (seq-some (lambda (ev)
+                        (and (eq (plist-get ev :cat) 'op)
+                             (string-prefix-p "explicit-name in " (plist-get ev :msg))))
+                      received))))
 
 (ert-deftest xtdlib/add-lazy-init-requires-name ()
   (should-error (macroexpand-1 '(add-lazy-init :operation ignore :delay 5))

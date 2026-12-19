@@ -16,7 +16,7 @@ Extensions and additions for [[https://github.com/rejeep/f.el][f.el]] and [[http
   - [[#options][Options]]
   - [[#fel][`f.el']]
   - [[#htel-style-accessors-on-top-of-mapel][`ht.el' Style Accessors, On Top Of `map.el']]
-  - [[#slow-op][Slow Op]]
+  - [[#timing-telemetry][Timing Telemetry]]
   - [[#utility-macros][Utility Macros]]
   - [[#project-context][Project Context]]
   - [[#misc][Misc]]
@@ -336,11 +336,11 @@ Return a lambda of one argument KEY that tests whether KEY is present in TABLE.
 
 Define a named hash table variable and named accessor functions. Creates ‘ht-NAME-get’, ‘ht-NAME-set’, and ‘ht-NAME-contains-p’. TEST defaults to ‘equal’.
 
-** Slow Op
+** Timing Telemetry
 
-*** with-slow-op-timer
+*** with-logx-timer
 
-Send a message the BODY operation of NAME takes longer to execute than a hardcoded threshold.
+Execute BODY, measure elapsed time, and emit structured ~logx~ telemetry via ~logx-time~.
 
 ** Utility Macros
 
